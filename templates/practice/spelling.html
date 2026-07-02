@@ -1,0 +1,205 @@
+{% extends "base.html" %}
+{% block title %}拼写练习 - 中考单词通{% endblock %}
+{% block extra_head %}
+<style>
+    .spelling-input { font-size: 1.5rem; text-align: center; letter-spacing: 3px; }
+    .result-icon { font-size: 3rem; }
+    .word-speak-btn { background: none; border: none; color: #6366F1; font-size: 1.5rem; cursor: pointer; }
+</style>
+{% endblock %}
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-lg-6">
+        <h4 class="fw-bold mb-3"><i class="bi bi-pencil-square"></i> 拼写练习</h4>
+
+        <div id="quiz-area">
+            <div class="card mb-3">
+                <div class="card-body text-center py-4">
+                    <div class="text-secondary mb-2">听发音，输入正确的英文拼写</div>
+                    <div class="mb-3">
+                        <button class="word-speak-btn" onclick="speakCurrent()" id="speak-btn">
+                            <i class="bi bi-volume-up fs-1"></i>
+                        </button>
+                        <div class="text-secondary small mt-1">点击喇叭听发音</div>
+                    </div>
+                    <div class="text-secondary mb-3" id="hint-meaning" style="font-size: 1.1rem;"></div>
+                    <input type="text" class="form-control spelling-input" id="spelling-input"
+                           placeholder="输入单词拼写..." autocomplete="off" autofocus>
+                    <div class="mt-3">
+                        <button class="btn btn-primary px-4" onclick="checkAnswer()">确认</button>
+                        <button class="btn btn-outline-secondary ms-2" onclick="skipWord()">跳过</button>
+                    </div>
+                    <div class="mt-2 text-secondary small">
+                        第 <span id="current-num">1</span> / <span id="total-num">10</span> 题
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div id="result-area" style="display:none;">
+            <div class="card text-center p-4">
+                <div class="result-icon" id="result-icon"></div>
+                <h4 class="mt-2" id="result-title"></h4>
+                <div class="fs-1 fw-bold my-2" id="result-score"></div>
+                <div id="result-details" class="text-start mt-3"></div>
+                <div class="mt-3">
+                    <button class="btn btn-primary" onclick="location.reload()">再来一轮</button>
+                    <a href="/" class="btn btn-outline-secondary ms-2">返回</a>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+{% block extra_scripts %}
+<script>
+    let words = [];
+    let currentIdx = 0;
+    let correct = 0;
+    let wrongItems = [];
+    let correctItems = [];
+
+    async function loadWords() {
+        const params = new URLSearchParams(window.location.search);
+        const grade = params.get('grade') || '';
+        try {
+            const res = await fetch(`/practice/spelling/data?grade=${grade}`);
+            words = await res.json();
+            if (words.length === 0) {
+                document.getElementById('quiz-area').innerHTML =
+                    '<div class="text-center text-muted py-4">暂无练习数据</div>';
+                return;
+            }
+            document.getElementById('total-num').textContent = words.length;
+            showWord(0);
+        } catch(e) {
+            console.error(e);
+        }
+    }
+
+    function showWord(idx) {
+        currentIdx = idx;
+        document.getElementById('current-num').textContent = idx + 1;
+        document.getElementById('spelling-input').value = '';
+        document.getElementById('hint-meaning').textContent = '释义: ' + words[idx].meaning;
+        document.getElementById('spelling-input').focus();
+        // 自动发音
+        setTimeout(() => speakCurrent(), 300);
+    }
+
+    function speakCurrent() {
+        if (!words[currentIdx]) return;
+        const word = words[currentIdx].word;
+        if ('speechSynthesis' in window) {
+            window.speechSynthesis.cancel();
+            const u = new SpeechSynthesisUtterance(word);
+            u.lang = 'en-US';
+            u.rate = 0.7;
+            window.speechSynthesis.speak(u);
+        }
+    }
+
+    function checkAnswer() {
+        const input = document.getElementById('spelling-input').value.trim().toLowerCase();
+        const answer = words[currentIdx].word.toLowerCase();
+        const item = words[currentIdx];
+
+        if (input === answer) {
+            correct++;
+            correctItems.push({word_id: item.id});
+            flashResult(true);
+        } else {
+            wrongItems.push({
+                word_id: item.id,
+                user_answer: input,
+                correct_answer: item.word,
+                question_text: item.meaning,
+            });
+            flashResult(false, item.word);
+        }
+
+        if (currentIdx + 1 < words.length) {
+            setTimeout(() => showWord(currentIdx + 1), 800);
+        } else {
+            setTimeout(() => showResults(), 800);
+        }
+    }
+
+    function skipWord() {
+        const item = words[currentIdx];
+        wrongItems.push({
+            word_id: item.id,
+            user_answer: '(跳过)',
+            correct_answer: item.word,
+            question_text: item.meaning,
+        });
+        if (currentIdx + 1 < words.length) {
+            showWord(currentIdx + 1);
+        } else {
+            showResults();
+        }
+    }
+
+    function flashResult(isCorrect, correctAnswer) {
+        const input = document.getElementById('spelling-input');
+        input.style.borderColor = isCorrect ? '#10B981' : '#EF4444';
+        input.style.backgroundColor = isCorrect ? '#ECFDF5' : '#FEF2F2';
+        if (!isCorrect && correctAnswer) {
+            input.value = correctAnswer;
+        }
+        setTimeout(() => {
+            input.style.borderColor = '';
+            input.style.backgroundColor = '';
+        }, 600);
+    }
+
+    async function showResults() {
+        document.getElementById('quiz-area').style.display = 'none';
+        document.getElementById('result-area').style.display = 'block';
+
+        const score = Math.round(correct / words.length * 100);
+        const icon = score >= 80 ? '🎉' : score >= 60 ? '👍' : '💪';
+        document.getElementById('result-icon').textContent = icon;
+        document.getElementById('result-title').textContent =
+            score >= 80 ? '太棒了！' : score >= 60 ? '继续加油！' : '需要更多练习';
+        document.getElementById('result-score').textContent = `${correct}/${words.length}`;
+
+        // 显示详情
+        let detailsHtml = '<h6>错误详情:</h6>';
+        if (wrongItems.length === 0) {
+            detailsHtml += '<p class="text-success">全部正确！</p>';
+        } else {
+            wrongItems.forEach(item => {
+                detailsHtml += `
+                    <div class="mb-1 p-2 bg-light rounded">
+                        <strong>${item.question_text}</strong> →
+                        你的答案: <span class="text-danger">${item.user_answer || '(空)'}</span> |
+                        正确: <span class="text-success">${item.correct_answer}</span>
+                    </div>`;
+            });
+        }
+        document.getElementById('result-details').innerHTML = detailsHtml;
+
+        // 记录结果
+        try {
+            await fetch('/practice/api/record', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({
+                    type: 'spelling',
+                    total: words.length,
+                    correct: correct,
+                    wrong_items: wrongItems,
+                    correct_items: correctItems,
+                })
+            });
+        } catch(e) {}
+    }
+
+    document.getElementById('spelling-input').addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') checkAnswer();
+    });
+
+    loadWords();
+</script>
+{% endblock %}

@@ -1,0 +1,200 @@
+{% extends "base.html" %}
+{% block title %}学习统计 - 中考单词通{% endblock %}
+{% block content %}
+<h3 class="fw-bold mb-4"><i class="bi bi-graph-up"></i> 学习统计</h3>
+
+<!-- 概览卡片 -->
+<div class="row g-3 mb-4" id="overview-cards">
+    <div class="col-6 col-md-3">
+        <div class="card text-center p-3">
+            <div class="text-secondary small">已掌握</div>
+            <div class="fs-2 fw-bold text-success" id="stat-mastered">--</div>
+        </div>
+    </div>
+    <div class="col-6 col-md-3">
+        <div class="card text-center p-3">
+            <div class="text-secondary small">学习中</div>
+            <div class="fs-2 fw-bold text-warning" id="stat-learning">--</div>
+        </div>
+    </div>
+    <div class="col-6 col-md-3">
+        <div class="card text-center p-3">
+            <div class="text-secondary small">累计复习</div>
+            <div class="fs-2 fw-bold text-primary" id="stat-reviews">--</div>
+        </div>
+    </div>
+    <div class="col-6 col-md-3">
+        <div class="card text-center p-3">
+            <div class="text-secondary small">正确率</div>
+            <div class="fs-2 fw-bold" id="stat-accuracy" style="color: #8B5CF6;">--</div>
+        </div>
+    </div>
+</div>
+
+<!-- 掌握率分布 -->
+<div class="row g-3 mb-4">
+    <div class="col-md-6">
+        <div class="card">
+            <div class="card-body">
+                <h6 class="card-title">掌握率分布</h6>
+                <div id="distribution-chart" style="height: 250px;"></div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-6">
+        <div class="card">
+            <div class="card-body">
+                <h6 class="card-title">学习进度</h6>
+                <div class="mb-3">
+                    <div class="d-flex justify-content-between">
+                        <small>总进度</small>
+                        <small id="progress-percent">0%</small>
+                    </div>
+                    <div class="progress" style="height: 12px;">
+                        <div class="progress-bar bg-success" id="progress-mastered-bar" style="width: 0%"></div>
+                        <div class="progress-bar bg-warning" id="progress-learning-bar" style="width: 0%"></div>
+                    </div>
+                </div>
+                <div class="d-flex gap-3">
+                    <div><span class="badge badge-mastered">已掌握</span> <span id="prog-mastered">0</span></div>
+                    <div><span class="badge badge-learning">学习中</span> <span id="prog-learning">0</span></div>
+                    <div><span class="badge badge-new">未开始</span> <span id="prog-new">0</span></div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 30天学习趋势 -->
+<div class="card">
+    <div class="card-body">
+        <h6 class="card-title">30天学习趋势</h6>
+        <div id="trend-chart" style="height: 280px; overflow-x: auto;">
+            <canvas id="trend-canvas" width="900" height="280"></canvas>
+        </div>
+    </div>
+</div>
+{% endblock %}
+{% block extra_scripts %}
+<script>
+    async function loadStats() {
+        try {
+            const [overviewRes, trendRes] = await Promise.all([
+                fetch('/stats/api/overview'),
+                fetch('/stats/api/trend'),
+            ]);
+            const overview = await overviewRes.json();
+            const trend = await trendRes.json();
+
+            // 概览
+            document.getElementById('stat-mastered').textContent = overview.mastered;
+            document.getElementById('stat-learning').textContent = overview.learning;
+            document.getElementById('stat-reviews').textContent = overview.total_reviews;
+            document.getElementById('stat-accuracy').textContent = overview.accuracy + '%';
+
+            // 进度条
+            const total = overview.total_words || 1;
+            const masteredPct = Math.round(overview.mastered / total * 100);
+            const learningPct = Math.round(overview.learning / total * 100);
+            document.getElementById('progress-mastered-bar').style.width = masteredPct + '%';
+            document.getElementById('progress-learning-bar').style.width = learningPct + '%';
+            document.getElementById('progress-percent').textContent = (masteredPct + learningPct) + '%';
+            document.getElementById('prog-mastered').textContent = overview.mastered;
+            document.getElementById('prog-learning').textContent = overview.learning;
+            document.getElementById('prog-new').textContent = overview.untouched;
+
+            // 分布图
+            const distHtml = `
+                <div class="d-flex align-items-center mb-2">
+                    <div class="me-2" style="width:80px;">已掌握</div>
+                    <div class="flex-grow-1"><div class="bg-success rounded" style="height:24px;width:${masteredPct}%;"></div></div>
+                    <div class="ms-2">${overview.mastered} (${masteredPct}%)</div>
+                </div>
+                <div class="d-flex align-items-center mb-2">
+                    <div class="me-2" style="width:80px;">学习中</div>
+                    <div class="flex-grow-1"><div class="bg-warning rounded" style="height:24px;width:${learningPct}%;"></div></div>
+                    <div class="ms-2">${overview.learning} (${learningPct}%)</div>
+                </div>
+                <div class="d-flex align-items-center">
+                    <div class="me-2" style="width:80px;">未开始</div>
+                    <div class="flex-grow-1"><div class="bg-secondary rounded" style="height:24px;width:${100-masteredPct-learningPct}%;"></div></div>
+                    <div class="ms-2">${overview.untouched} (${100-masteredPct-learningPct}%)</div>
+                </div>`;
+            document.getElementById('distribution-chart').innerHTML = distHtml;
+
+            // 趋势图
+            drawTrendChart(trend);
+
+        } catch(e) {
+            console.error(e);
+        }
+    }
+
+    function drawTrendChart(trend) {
+        const canvas = document.getElementById('trend-canvas');
+        const ctx = canvas.getContext('2d');
+        const w = canvas.width;
+        const h = canvas.height;
+        const pad = {top: 20, right: 20, bottom: 40, left: 50};
+        const chartW = w - pad.left - pad.right;
+        const chartH = h - pad.top - pad.bottom;
+
+        ctx.clearRect(0, 0, w, h);
+
+        // 找最大值
+        const maxVal = Math.max(10, ...trend.map(d => d.total));
+
+        // 网格
+        ctx.strokeStyle = '#E2E8F0';
+        ctx.lineWidth = 1;
+        for (let i = 0; i <= 4; i++) {
+            const y = pad.top + (chartH / 4) * i;
+            ctx.beginPath();
+            ctx.moveTo(pad.left, y);
+            ctx.lineTo(w - pad.right, y);
+            ctx.stroke();
+            ctx.fillStyle = '#94A3B8';
+            ctx.font = '11px sans-serif';
+            ctx.textAlign = 'right';
+            ctx.fillText(Math.round(maxVal - (maxVal / 4) * i), pad.left - 8, y + 4);
+        }
+
+        // X轴标签
+        ctx.textAlign = 'center';
+        ctx.fillStyle = '#94A3B8';
+        const step = Math.max(1, Math.floor(trend.length / 10));
+        for (let i = 0; i < trend.length; i += step) {
+            const x = pad.left + (chartW / (trend.length - 1)) * i;
+            ctx.fillText(trend[i].date, x, h - pad.bottom + 16);
+        }
+
+        // 折线
+        function drawLine(data, color) {
+            ctx.strokeStyle = color;
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            trend.forEach((d, i) => {
+                const x = pad.left + (chartW / (trend.length - 1)) * i;
+                const y = pad.top + chartH - (d[data] / maxVal) * chartH;
+                if (i === 0) ctx.moveTo(x, y);
+                else ctx.lineTo(x, y);
+            });
+            ctx.stroke();
+        }
+
+        drawLine('total', '#4F46E5');
+        drawLine('new_learned', '#10B981');
+
+        // 图例
+        ctx.font = '12px sans-serif';
+        ctx.fillStyle = '#4F46E5';
+        ctx.fillRect(pad.left, h - 8, 12, 12);
+        ctx.fillText('总学习', pad.left + 18, h - 8 + 12);
+        ctx.fillStyle = '#10B981';
+        ctx.fillRect(pad.left + 80, h - 8, 12, 12);
+        ctx.fillText('新词', pad.left + 98, h - 8 + 12);
+    }
+
+    loadStats();
+</script>
+{% endblock %}

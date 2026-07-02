@@ -1,0 +1,141 @@
+{% extends "base.html" %}
+{% block title %}词库浏览 - 中考单词通{% endblock %}
+{% block content %}
+<h3 class="fw-bold mb-3"><i class="bi bi-book"></i> 词库浏览</h3>
+
+<!-- 筛选 -->
+<div class="card mb-4">
+    <div class="card-body">
+        <form method="GET" class="row g-2">
+            <div class="col-md-3">
+                <select name="grade" class="form-select">
+                    <option value="">全部年级</option>
+                    {% for g in grades %}
+                    <option value="{{ g }}" {% if grade == g %}selected{% endif %}>{{ g }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-md-2">
+                <select name="frequency" class="form-select">
+                    <option value="">全部词频</option>
+                    {% for f in frequencies %}
+                    <option value="{{ f }}" {% if frequency == f %}selected{% endif %}>{{ f }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-md-2">
+                <select name="word_type" class="form-select">
+                    <option value="">全部词性</option>
+                    {% for wt in word_types %}
+                    <option value="{{ wt }}" {% if word_type == wt %}selected{% endif %}>{{ wt }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-md-3">
+                <input type="text" name="search" class="form-control" placeholder="搜索单词或释义..." value="{{ search }}">
+            </div>
+            <div class="col-md-2">
+                <button type="submit" class="btn btn-primary w-100">筛选</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- 单词列表 -->
+<div class="row g-3">
+    {% for word in words.items %}
+    <div class="col-md-6 col-lg-4">
+        <div class="card h-100" onclick="showWordDetail({{ word.id }})" style="cursor:pointer;">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-start">
+                    <div>
+                        <span class="fw-bold fs-5">{{ word.word }}</span>
+                        <small class="text-muted ms-2">{{ word.pronunciation or '' }}</small>
+                    </div>
+                    {% set state = user_states.get(word.id, 'new') %}
+                    {% if state == 'mastered' %}
+                    <span class="badge badge-mastered">已掌握</span>
+                    {% elif state in ('learning', 'review') %}
+                    <span class="badge badge-learning">学习中</span>
+                    {% else %}
+                    <span class="badge badge-new">新词</span>
+                    {% endif %}
+                </div>
+                <div class="text-secondary">{{ word.meaning }}</div>
+                <div class="mt-2">
+                    <small class="text-muted">{{ word.part_of_speech or '' }}</small>
+                    {% if word.frequency == '高频' %}
+                    <span class="badge bg-danger ms-1">高频</span>
+                    {% elif word.frequency == '中频' %}
+                    <span class="badge bg-warning ms-1">中频</span>
+                    {% endif %}
+                    <span class="badge bg-secondary ms-1">{{ word.grade }}</span>
+                </div>
+            </div>
+        </div>
+    </div>
+    {% endfor %}
+</div>
+
+<!-- 分页 -->
+{% if words.pages > 1 %}
+<nav class="mt-4">
+    <ul class="pagination justify-content-center">
+        {% for p in range(1, words.pages + 1) %}
+        <li class="page-item {% if p == words.page %}active{% endif %}">
+            <a class="page-link" href="?page={{ p }}&grade={{ grade }}&frequency={{ frequency }}&word_type={{ word_type }}&search={{ search }}">{{ p }}</a>
+        </li>
+        {% endfor %}
+    </ul>
+</nav>
+{% endif %}
+
+<!-- 单词详情模态框 -->
+<div class="modal fade" id="wordDetailModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content" id="word-detail-content">
+            <div class="modal-body text-center py-4">
+                <div class="spinner-border text-primary"></div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+{% block extra_scripts %}
+<script>
+    async function showWordDetail(wordId) {
+        const modal = new bootstrap.Modal(document.getElementById('wordDetailModal'));
+        modal.show();
+        try {
+            const res = await fetch(`/words/api/${wordId}`);
+            const w = await res.json();
+            const stateBadge = {
+                'mastered': '<span class="badge badge-mastered">已掌握</span>',
+                'learning': '<span class="badge badge-learning">学习中</span>',
+                'review': '<span class="badge badge-learning">复习中</span>',
+                'new': '<span class="badge badge-new">新词</span>',
+            };
+            document.getElementById('word-detail-content').innerHTML = `
+                <div class="modal-header">
+                    <h5 class="modal-title">${w.word} ${stateBadge[w.state] || ''}</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body text-start">
+                    <p><strong>音标:</strong> ${w.pronunciation || '--'}</p>
+                    <p><strong>释义:</strong> ${w.meaning}</p>
+                    <p><strong>词性:</strong> ${w.part_of_speech || '--'}</p>
+                    <p><strong>例句:</strong> ${w.example || '--'}</p>
+                    <p><strong>翻译:</strong> ${w.example_meaning || '--'}</p>
+                    <hr>
+                    <div class="row text-center">
+                        <div class="col-4"><small class="text-secondary">复习次数</small><br><strong>${w.total_reviews || 0}</strong></div>
+                        <div class="col-4"><small class="text-secondary">错误次数</small><br><strong>${w.total_errors || 0}</strong></div>
+                        <div class="col-4"><small class="text-secondary">间隔</small><br><strong>${w.interval || 0}天</strong></div>
+                    </div>
+                </div>`;
+        } catch(e) {
+            document.getElementById('word-detail-content').innerHTML = '<div class="modal-body text-danger">加载失败</div>';
+        }
+    }
+</script>
+{% endblock %}

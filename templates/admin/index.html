@@ -1,0 +1,266 @@
+{% extends "base.html" %}
+{% block title %}系统管理 - 中考单词通{% endblock %}
+{% block content %}
+<h3 class="fw-bold mb-4"><i class="bi bi-gear"></i> 系统管理</h3>
+
+<!-- 系统概览 -->
+<div class="row g-3 mb-4" id="admin-overview">
+    <div class="col-6 col-md-3">
+        <div class="card text-center p-3">
+            <div class="text-secondary small">用户数</div>
+            <div class="fs-2 fw-bold" id="ao-users">--</div>
+        </div>
+    </div>
+    <div class="col-6 col-md-3">
+        <div class="card text-center p-3">
+            <div class="text-secondary small">词汇总量</div>
+            <div class="fs-2 fw-bold" id="ao-words">--</div>
+        </div>
+    </div>
+    <div class="col-6 col-md-3">
+        <div class="card text-center p-3">
+            <div class="text-secondary small">总复习次数</div>
+            <div class="fs-2 fw-bold" id="ao-reviews">--</div>
+        </div>
+    </div>
+    <div class="col-6 col-md-3">
+        <div class="card text-center p-3">
+            <div class="text-secondary small">今日活跃</div>
+            <div class="fs-2 fw-bold" id="ao-active">--</div>
+        </div>
+    </div>
+</div>
+
+<!-- 标签页 -->
+<ul class="nav nav-tabs mb-3" id="adminTabs">
+    <li class="nav-item"><a class="nav-link active" data-bs-toggle="tab" href="#tab-users">用户管理</a></li>
+    <li class="nav-item"><a class="nav-link" data-bs-toggle="tab" href="#tab-words">词库管理</a></li>
+</ul>
+
+<div class="tab-content">
+    <!-- 用户管理 -->
+    <div class="tab-pane fade show active" id="tab-users">
+        <div class="table-responsive">
+            <table class="table table-hover">
+                <thead><tr>
+                    <th>ID</th><th>用户名</th><th>昵称</th><th>年级</th><th>每日目标</th><th>状态</th><th>注册时间</th><th>操作</th>
+                </tr></thead>
+                <tbody id="users-table-body"></tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- 词库管理 -->
+    <div class="tab-pane fade" id="tab-words">
+        <div class="d-flex justify-content-between mb-3">
+            <div>
+                <button class="btn btn-success" onclick="showAddWordModal()">
+                    <i class="bi bi-plus-circle"></i> 添加单词
+                </button>
+                <button class="btn btn-outline-primary ms-2" onclick="document.getElementById('csvFileInput').click()">
+                    <i class="bi bi-upload"></i> CSV批量导入
+                </button>
+                <input type="file" id="csvFileInput" accept=".csv" style="display:none" onchange="importCSV(this)">
+            </div>
+            <input type="text" class="form-control w-auto" id="word-search" placeholder="搜索单词..." oninput="loadWords()">
+        </div>
+        <div class="table-responsive">
+            <table class="table table-hover">
+                <thead><tr>
+                    <th>ID</th><th>单词</th><th>音标</th><th>释义</th><th>词性</th><th>词频</th><th>年级</th><th>操作</th>
+                </tr></thead>
+                <tbody id="words-table-body"></tbody>
+            </table>
+        </div>
+        <nav><ul class="pagination justify-content-center" id="words-pagination"></ul></nav>
+    </div>
+</div>
+
+<!-- 单词编辑模态框 -->
+<div class="modal fade" id="wordModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="wordModalTitle">添加单词</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form id="wordForm">
+                <input type="hidden" id="word-id">
+                <div class="modal-body">
+                    <div class="row g-2">
+                        <div class="col-6"><label class="form-label">单词 *</label><input class="form-control" id="w-word" required></div>
+                        <div class="col-6"><label class="form-label">音标</label><input class="form-control" id="w-pronunciation"></div>
+                        <div class="col-12"><label class="form-label">释义 *</label><input class="form-control" id="w-meaning" required></div>
+                        <div class="col-4"><label class="form-label">词性</label><input class="form-control" id="w-pos"></div>
+                        <div class="col-4"><label class="form-label">词频</label>
+                            <select class="form-select" id="w-frequency">
+                                <option>高频</option><option selected>中频</option><option>低频</option>
+                            </select></div>
+                        <div class="col-4"><label class="form-label">年级</label>
+                            <select class="form-select" id="w-grade">
+                                <option>八年级</option><option>九年级</option><option selected>中考核心</option>
+                            </select></div>
+                        <div class="col-4"><label class="form-label">词性分类</label>
+                            <select class="form-select" id="w-word-type">
+                                <option value="">--</option>
+                                <option>名词</option><option>动词</option><option>形容词</option>
+                                <option>副词</option><option>介词</option><option>连词</option><option>其他</option>
+                            </select></div>
+                        <div class="col-12"><label class="form-label">例句</label><input class="form-control" id="w-example"></div>
+                        <div class="col-12"><label class="form-label">例句翻译</label><input class="form-control" id="w-example-meaning"></div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
+                    <button type="submit" class="btn btn-primary">保存</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}
+{% block extra_scripts %}
+<script>
+    // 加载概览
+    async function loadOverview() {
+        const res = await fetch('/admin/api/stats');
+        const d = await res.json();
+        document.getElementById('ao-users').textContent = d.total_users;
+        document.getElementById('ao-words').textContent = d.total_words;
+        document.getElementById('ao-reviews').textContent = d.total_reviews;
+        document.getElementById('ao-active').textContent = d.active_today;
+    }
+
+    // 加载用户
+    async function loadUsers() {
+        const res = await fetch('/admin/api/users');
+        const users = await res.json();
+        document.getElementById('users-table-body').innerHTML = users.map(u => `
+            <tr>
+                <td>${u.id}</td><td>${u.username}</td><td>${u.display_name}</td>
+                <td>${u.grade}</td><td>${u.daily_target}</td>
+                <td><span class="badge ${u.is_active ? 'bg-success' : 'bg-secondary'}">${u.is_active ? '启用' : '禁用'}</span></td>
+                <td>${u.created_at}</td>
+                <td>
+                    <button class="btn btn-sm btn-outline-primary" onclick="toggleUser(${u.id}, ${!u.is_active})">${u.is_active ? '禁用' : '启用'}</button>
+                    <button class="btn btn-sm btn-outline-warning" onclick="resetPassword(${u.id})">重置密码</button>
+                </td>
+            </tr>`).join('');
+    }
+
+    async function toggleUser(id, active) {
+        await fetch(`/admin/api/users/${id}`, {
+            method: 'PUT', headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({is_active: active})
+        });
+        loadUsers();
+    }
+
+    async function resetPassword(id) {
+        if (!confirm('确认重置密码为 123456？')) return;
+        await fetch(`/admin/api/users/${id}/reset-password`, {method: 'POST'});
+        alert('密码已重置为 123456');
+    }
+
+    // 加载词库
+    let wordPage = 1;
+    async function loadWords(page = 1) {
+        wordPage = page;
+        const search = document.getElementById('word-search').value;
+        const res = await fetch(`/admin/api/words?page=${page}&search=${search}`);
+        const d = await res.json();
+        document.getElementById('words-table-body').innerHTML = d.words.map(w => `
+            <tr>
+                <td>${w.id}</td><td><strong>${w.word}</strong></td><td>${w.pronunciation}</td>
+                <td>${w.meaning}</td><td>${w.part_of_speech}</td>
+                <td><span class="badge ${w.frequency === '高频' ? 'bg-danger' : w.frequency === '中频' ? 'bg-warning' : 'bg-secondary'}">${w.frequency}</span></td>
+                <td>${w.grade}</td>
+                <td>
+                    <button class="btn btn-sm btn-outline-primary" onclick="editWord(${w.id})">编辑</button>
+                    <button class="btn btn-sm btn-outline-danger" onclick="deleteWord(${w.id})">删除</button>
+                </td>
+            </tr>`).join('');
+
+        let pagHtml = '';
+        for (let i = 1; i <= d.pages; i++) {
+            pagHtml += `<li class="page-item ${i === d.page ? 'active' : ''}"><a class="page-link" href="#" onclick="loadWords(${i})">${i}</a></li>`;
+        }
+        document.getElementById('words-pagination').innerHTML = pagHtml;
+    }
+
+    function showAddWordModal() {
+        document.getElementById('wordModalTitle').textContent = '添加单词';
+        document.getElementById('wordForm').reset();
+        document.getElementById('word-id').value = '';
+        new bootstrap.Modal(document.getElementById('wordModal')).show();
+    }
+
+    async function editWord(id) {
+        const res = await fetch(`/words/api/${id}`);
+        const w = await res.json();
+        document.getElementById('wordModalTitle').textContent = '编辑单词';
+        document.getElementById('word-id').value = w.id;
+        document.getElementById('w-word').value = w.word;
+        document.getElementById('w-pronunciation').value = w.pronunciation;
+        document.getElementById('w-meaning').value = w.meaning;
+        document.getElementById('w-pos').value = w.part_of_speech;
+        document.getElementById('w-frequency').value = w.frequency;
+        document.getElementById('w-grade').value = w.grade;
+        document.getElementById('w-word-type').value = w.word_type;
+        document.getElementById('w-example').value = w.example;
+        document.getElementById('w-example-meaning').value = w.example_meaning;
+        new bootstrap.Modal(document.getElementById('wordModal')).show();
+    }
+
+    document.getElementById('wordForm').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const id = document.getElementById('word-id').value;
+        const data = {
+            word: document.getElementById('w-word').value,
+            pronunciation: document.getElementById('w-pronunciation').value,
+            meaning: document.getElementById('w-meaning').value,
+            part_of_speech: document.getElementById('w-pos').value,
+            frequency: document.getElementById('w-frequency').value,
+            grade: document.getElementById('w-grade').value,
+            word_type: document.getElementById('w-word-type').value,
+            example: document.getElementById('w-example').value,
+            example_meaning: document.getElementById('w-example-meaning').value,
+        };
+        const url = id ? `/admin/api/words/${id}` : '/admin/api/words';
+        const method = id ? 'PUT' : 'POST';
+        await fetch(url, {method, headers: {'Content-Type': 'application/json'}, body: JSON.stringify(data)});
+        bootstrap.Modal.getInstance(document.getElementById('wordModal')).hide();
+        loadWords(wordPage);
+    });
+
+    async function deleteWord(id) {
+        if (!confirm('确认删除？这会同时删除该词的所有学习记录。')) return;
+        await fetch(`/admin/api/words/${id}`, {method: 'DELETE'});
+        loadWords(wordPage);
+    }
+
+    async function importCSV(input) {
+        const file = input.files[0];
+        if (!file) return;
+        const formData = new FormData();
+        formData.append('file', file);
+        try {
+            const res = await fetch('/admin/api/words/import', {method: 'POST', body: formData});
+            const d = await res.json();
+            if (d.ok) {
+                alert(d.message);
+                loadWords();
+            } else {
+                alert('导入失败: ' + (d.error || '未知错误'));
+            }
+        } catch(e) {
+            alert('导入失败');
+        }
+        input.value = '';
+    }
+
+    loadOverview();
+    loadUsers();
+    loadWords();
+</script>
+{% endblock %}

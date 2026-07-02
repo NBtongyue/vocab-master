@@ -1,0 +1,89 @@
+{% extends "base.html" %}
+{% block title %}错词本 - 中考单词通{% endblock %}
+{% block content %}
+<h3 class="fw-bold mb-3"><i class="bi bi-journal-x"></i> 错词本</h3>
+<p class="text-secondary">出错次数最多的单词，集中攻克薄弱环节</p>
+
+<div class="row g-3" id="wrong-words-list">
+    <div class="col-12 text-center py-4">
+        <div class="spinner-border text-primary"></div>
+    </div>
+</div>
+{% endblock %}
+{% block extra_scripts %}
+<script>
+    async function loadWrongWords() {
+        try {
+            const res = await fetch('/wrong-words/api/list');
+            const words = await res.json();
+            const container = document.getElementById('wrong-words-list');
+
+            if (words.length === 0) {
+                container.innerHTML = `
+                    <div class="col-12">
+                        <div class="card text-center p-5">
+                            <i class="bi bi-emoji-smile fs-1 text-success mb-3"></i>
+                            <h5>没有错词！</h5>
+                            <p class="text-secondary">继续加油，保持这个好状态</p>
+                        </div>
+                    </div>`;
+                return;
+            }
+
+            container.innerHTML = words.map((w, i) => {
+                const errorBadge = w.error_count >= 5 ? 'bg-danger' :
+                    w.error_count >= 3 ? 'bg-warning' : 'bg-secondary';
+                const stateBadge = {
+                    'mastered': '<span class="badge badge-mastered">已掌握</span>',
+                    'learning': '<span class="badge badge-learning">学习中</span>',
+                    'review': '<span class="badge badge-learning">复习中</span>',
+                    'new': '<span class="badge badge-new">新词</span>',
+                };
+                return `
+                <div class="col-md-6 col-lg-4">
+                    <div class="card" id="word-card-${w.word_id}">
+                        <div class="card-body">
+                            <div class="d-flex justify-content-between align-items-start">
+                                <div>
+                                    <span class="fw-bold fs-5">${w.word}</span>
+                                    <small class="text-muted ms-2">${w.pronunciation || ''}</small>
+                                </div>
+                                <span class="badge ${errorBadge}">错${w.error_count}次</span>
+                            </div>
+                            <div class="text-secondary">${w.meaning}</div>
+                            <div class="mt-2 d-flex justify-content-between align-items-center">
+                                <div>
+                                    <small class="text-muted">${w.grade} · ${w.frequency}</small>
+                                    ${stateBadge[w.state] || ''}
+                                </div>
+                                <button class="btn btn-sm btn-outline-success" onclick="removeWrong(${w.word_id}, this)">
+                                    <i class="bi bi-check-lg"></i> 已掌握
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>`;
+            }).join('');
+        } catch(e) {
+            document.getElementById('wrong-words-list').innerHTML =
+                '<div class="col-12 text-center text-danger py-4">加载失败</div>';
+        }
+    }
+
+    async function removeWrong(wordId, btn) {
+        try {
+            const res = await fetch(`/wrong-words/api/remove/${wordId}`, {method: 'POST'});
+            if (res.ok) {
+                const card = document.getElementById(`word-card-${wordId}`);
+                if (card) {
+                    card.style.opacity = '0';
+                    card.style.transition = 'opacity 0.3s';
+                    setTimeout(() => card.remove(), 300);
+                }
+            }
+        } catch(e) {}
+    }
+
+    loadWrongWords();
+</script>
+{% endblock %}

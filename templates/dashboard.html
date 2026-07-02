@@ -1,0 +1,126 @@
+{% extends "base.html" %}
+{% block title %}仪表盘 - 中考单词通{% endblock %}
+{% block content %}
+<div class="row mb-4">
+    <div class="col-md-8">
+        <h3 class="fw-bold mb-0"><i class="bi bi-speedometer2"></i> 学习仪表盘</h3>
+        <small class="text-secondary">坚持每天学习，轻松掌握中考词汇</small>
+    </div>
+    <div class="col-md-4 text-md-end mt-2 mt-md-0">
+        <span class="streak-badge fs-6">
+            <i class="bi bi-fire"></i> 连续打卡 <strong>{{ streak }}</strong> 天
+        </span>
+    </div>
+</div>
+
+<!-- 统计卡片 -->
+<div class="row g-3 mb-4">
+    <div class="col-6 col-md-3">
+        <div class="card card-stat" style="border-left-color: #EF4444;">
+            <div class="text-secondary small">今日待复习</div>
+            <div class="fs-2 fw-bold text-danger">{{ due_count }}</div>
+            <small class="text-secondary">个词到期</small>
+        </div>
+    </div>
+    <div class="col-6 col-md-3">
+        <div class="card card-stat" style="border-left-color: #3B82F6;">
+            <div class="text-secondary small">已掌握</div>
+            <div class="fs-2 fw-bold text-primary">{{ mastered_count }}</div>
+            <small class="text-secondary">个单词</small>
+        </div>
+    </div>
+    <div class="col-6 col-md-3">
+        <div class="card card-stat" style="border-left-color: #F59E0B;">
+            <div class="text-secondary small">学习中</div>
+            <div class="fs-2 fw-bold text-warning">{{ learning_count }}</div>
+            <small class="text-secondary">个单词</small>
+        </div>
+    </div>
+    <div class="col-6 col-md-3">
+        <div class="card card-stat" style="border-left-color: #10B981;">
+            <div class="text-secondary small">本周学习</div>
+            <div class="fs-2 fw-bold text-success">{{ week_total }}</div>
+            <small class="text-secondary">个词</small>
+        </div>
+    </div>
+</div>
+
+<!-- 今日进度 -->
+<div class="row g-3 mb-4">
+    <div class="col-md-6">
+        <div class="card">
+            <div class="card-body">
+                <h6 class="card-title"><i class="bi bi-calendar-check"></i> 今日进度</h6>
+                <div class="d-flex justify-content-between mb-1">
+                    <small>新词: {{ today_new }} / {{ daily_target }}</small>
+                    <small>{{ (today_new / daily_target * 100)|round|int if daily_target > 0 else 0 }}%</small>
+                </div>
+                <div class="progress mb-2" style="height: 10px;">
+                    <div class="progress-bar bg-primary" style="width: {{ (today_new / daily_target * 100) if daily_target > 0 else 0 }}%"></div>
+                </div>
+                <div class="d-flex justify-content-between">
+                    <small>复习: {{ today_reviewed }} 词</small>
+                    <small>总计: {{ today_new + today_reviewed }} 词</small>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-6">
+        <div class="card">
+            <div class="card-body">
+                <h6 class="card-title"><i class="bi bi-book"></i> 词库概览</h6>
+                <div class="d-flex justify-content-between mb-2">
+                    <span>总词库</span><strong>{{ total_words }} 词</strong>
+                </div>
+                <div class="d-flex justify-content-between mb-2">
+                    <span>已掌握</span><strong class="text-success">{{ mastered_count }} 词</strong>
+                </div>
+                <div class="d-flex justify-content-between mb-2">
+                    <span>学习中</span><strong class="text-warning">{{ learning_count }} 词</strong>
+                </div>
+                <div class="d-flex justify-content-between">
+                    <span>未开始</span><strong class="text-secondary">{{ new_count + (total_words - mastered_count - learning_count - new_count) }} 词</strong>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 开始学习按钮 -->
+<div class="text-center mb-4">
+    <a href="{{ url_for('review.review_page') }}" class="btn btn-primary btn-lg px-5 py-3 shadow">
+        <i class="bi bi-play-circle-fill"></i> 开始学习
+        {% if due_count > 0 %}
+        <span class="badge bg-light text-dark ms-2">{{ due_count }}词待复习</span>
+        {% endif %}
+    </a>
+</div>
+
+<!-- 快捷入口 -->
+<div class="row g-3">
+    <div class="col-6 col-md-3">
+        <a href="/practice/spelling" class="card text-decoration-none p-3 text-center hover-shadow">
+            <i class="bi bi-pencil-square fs-2 text-primary"></i>
+            <div class="mt-2 fw-semibold">拼写练习</div>
+        </a>
+    </div>
+    <div class="col-6 col-md-3">
+        <a href="/practice/choice" class="card text-decoration-none p-3 text-center hover-shadow">
+            <i class="bi bi-grid-3x3-gap fs-2 text-success"></i>
+            <div class="mt-2 fw-semibold">选择题</div>
+        </a>
+    </div>
+    <div class="col-6 col-md-3">
+        <a href="/wrong-words" class="card text-decoration-none p-3 text-center hover-shadow">
+            <i class="bi bi-journal-x fs-2 text-danger"></i>
+            <div class="mt-2 fw-semibold">错词本</div>
+        </a>
+    </div>
+    <div class="col-6 col-md-3">
+        <a href="/stats" class="card text-decoration-none p-3 text-center hover-shadow">
+            <i class="bi bi-graph-up fs-2 text-warning"></i>
+            <div class="mt-2 fw-semibold">学习统计</div>
+        </a>
+    </div>
+</div>
+{% endblock %}

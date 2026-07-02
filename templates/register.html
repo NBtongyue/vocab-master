@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% block title %}注册 - 中考单词通{% endblock %}
+{% block content %}
+<div class="row justify-content-center mt-4">
+    <div class="col-md-5 col-lg-4">
+        <div class="text-center mb-4">
+            <i class="bi bi-book-half" style="font-size: 3rem; color: var(--primary);"></i>
+            <h2 class="fw-bold mt-2">注册账号</h2>
+            <p class="text-secondary">开始你的单词学习之旅</p>
+        </div>
+        <div class="card">
+            <div class="card-body p-4">
+                <form method="POST">
+                    <div class="mb-3">
+                        <label class="form-label">用户名 <span class="text-danger">*</span></label>
+                        <input type="text" name="username" class="form-control" placeholder="用于登录" required>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">昵称 <span class="text-danger">*</span></label>
+                        <input type="text" name="display_name" class="form-control" placeholder="你的名字" required>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">年级</label>
+                        <select name="grade" class="form-select">
+                            <option value="八年级">八年级</option>
+                            <option value="九年级" selected>九年级</option>
+                        </select>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">密码 <span class="text-danger">*</span></label>
+                        <input type="password" name="password" class="form-control" placeholder="至少4位密码" required minlength="4">
+                    </div>
+                    <button type="submit" class="btn btn-primary w-100 py-2">
+                        <i class="bi bi-person-plus"></i> 注册
+                    </button>
+                </form>
+                <div class="text-center mt-3">
+                    <span class="text-secondary">已有账号？</span>
+                    <a href="{{ url_for('auth.login') }}">去登录</a>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
